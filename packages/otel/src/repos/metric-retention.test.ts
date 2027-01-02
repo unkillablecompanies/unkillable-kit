@@ -1,6 +1,6 @@
 import { type SQL, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { otelEvents, otelIngestKeys, otelMetrics } from './drizzle-schema'
+import { otelEvents, otelIngestKeys, otelMetrics } from '../drizzle-schema'
 import {
   createOtelTestDb,
   logsRequest,
@@ -9,9 +9,9 @@ import {
   ORG_A,
   ORG_B,
   str,
-} from './otel.fixture'
-import { parseOtlpMetricsRequest } from './otlp-metrics'
-import { parseOtlpLogsRequest } from './otlp-parser'
+} from '../otel.fixture'
+import { parseOtlpMetricsRequest } from '../otlp-metrics'
+import { parseOtlpLogsRequest } from '../otlp-parser'
 import {
   createOtelIngestKey,
   insertOtelEvents,
@@ -20,9 +20,9 @@ import {
   purgeExpiredTelemetry,
   purgeExpiredTraces,
   upsertOtelOrgSettings,
-} from './repos'
-import { runBatch } from './repos/d1-batch'
-import { purgeScope, purgeStatement } from './repos/purge'
+} from '../repos'
+import { runBatch } from './d1-batch'
+import { purgeScope, purgeStatement } from './purge'
 
 const NOW = Date.UTC(2026, 11, 10, 10, 0, 0)
 const DAY = 86_400_000
