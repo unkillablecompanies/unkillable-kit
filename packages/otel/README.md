@@ -32,6 +32,7 @@ bun --no-env-file --config=config/kit/bunfig.gates.toml --no-install \
 7. Optional loss markers: see [Metric loss markers (opt-in)](#metric-loss-markers-opt-in).
 8. Optional record selection: see [Record selection (opt-in)](#record-selection-opt-in).
 9. Optional earlier expiry of some events: see [Early event expiry (opt-in)](#early-event-expiry-opt-in).
+10. Optional shorter retention of metric points: see [Shorter metric retention (opt-in)](#shorter-metric-retention-opt-in).
 
 ## Traces (opt-in)
 
@@ -89,7 +90,9 @@ Read the markers of a scope and of every scope of its Organization with
 `first_at <= to AND last_at > from`, and the Organization's latest untracked receipt with
 `max(received_at) … WHERE org_id = ? AND loss_tracked = 0`, in the same D1 batch as the points;
 treat every time up to your exporter clock tolerance and one bucket after it, and every window
-holding an untracked point of the scope, as possibly lost.
+holding an untracked point of the scope, as possibly lost. Points deleted by a purge leave no
+marker: keep the lookback inside their retention
+([shorter metric retention](#shorter-metric-retention-opt-in)).
 
 ## Record selection (opt-in)
 
@@ -158,8 +161,9 @@ await purgeExpiredTelemetry(db, {
 - `retention_days` must be a whole number from 1 to 3650. Any other value confers nothing. When
   several rows name an event, one valid and elapsed duration is enough.
 - It only adds to the purge: ordinary expiry applies whatever the relation says, and an event
-  outside the purge's Organization scope is never deleted. Metrics, spans and metric loss markers
-  have no early rule.
+  outside the purge's Organization scope is never deleted. The relation never applies to metrics,
+  spans or metric loss markers; metric points have
+  [their own option](#shorter-metric-retention-opt-in).
 - `limit`, the deletion counts and `hasMore` work as before; an event counts once.
 - Trust: the relation is SQL that decides deletions. Write it in server code, bind its values and
   never build it from request input. Give your tables aliases and qualify your columns; do not
@@ -175,6 +179,37 @@ await purgeExpiredTelemetry(db, {
   runs rejects the call, and nothing is deleted, ordinary expiry and metrics included.
 - Opt out: omit `earlyEvents`. The purge is then the ordinary one; no schema or setting depends on
   it. Events already deleted do not come back.
+
+## Shorter metric retention (opt-in)
+
+With `metricRetentionDays`, the same bounded purge deletes metric points sooner than the
+Organization's retention
+([ADR-0030 D4](../../docs/kit/architecture/adr/0030-otel-otlp-ingestion.md#d4--privacy-by-default-and-bounded-retention)):
+
+```ts
+await purgeExpiredTelemetry(db, { nowMs, metricRetentionDays: 10 })
+```
+
+- It applies to every metric point in the purge scope: one Organization with `orgId`, otherwise
+  every Organization that has issued an ingest key. There is no per-metric rule, built-in duration
+  or stored setting: pass it on every call that should apply it.
+- Each Organization's points expire at the shorter of this duration and its own retention, when
+  `received_at < nowMs - days` days. The cutoff is strict and ignores the recorded time. A longer
+  duration delays nothing.
+- It must be a whole number from 1 to 3650. Any other value rejects the call, and nothing is
+  deleted, events included. `undefined` is the same as omitting it.
+- Events, spans and metric loss markers keep their own expiry; it combines with `earlyEvents`.
+  `limit`, the deletion counts, `hasMore` and the single transaction work as before.
+- **Deleted points cannot be recovered**, and nothing records their deletion. A reader of an
+  expired period gets no points and no [loss marker](#metric-loss-markers-opt-in): do not read that
+  as zero activity or as a complete period.
+- Before you choose a duration, list your readers of metric points. The lookback of each, plus one
+  hour and one 5-minute bucket for exporter clocks and untracked receipts, must fit inside it
+  ([ADR-0030 D7](../../docs/kit/architecture/adr/0030-otel-otlp-ingestion.md#d7--opt-in-metric-loss-markers)).
+  The [scheduled application alerts](../../docs/kit/observability.md#scheduled-application-alerts-opt-in)
+  look back less than 7 hours, so any accepted duration covers them.
+- Opt out: omit it. Later points keep the Organization's retention; points already deleted do not
+  come back.
 
 ## Trace links on log records
 
