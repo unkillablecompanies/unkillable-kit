@@ -145,6 +145,13 @@ export interface OtelTelemetryPurgeQuery extends OtelPurgeQuery {
    * input, and pass the same `nowMs` here when it reads the clock.
    */
   earlyEvents?: SQL
+  /**
+   * Shorter retention, in days, for every metric point in the purge scope: each Organization's
+   * points expire at the shorter of this and its own retention. A whole number from 1 to 3650;
+   * any other value rejects the call before anything is deleted. Deleted points cannot be
+   * recovered, and metric readers must not look back further than this.
+   */
+  metricRetentionDays?: number
 }
 
 export interface OtelPurgeResult {

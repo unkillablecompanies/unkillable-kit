@@ -4,6 +4,13 @@ New entries go under `Unreleased`. A release moves them under a `<component>/vX.
 
 ## Unreleased
 
+- `purgeExpiredTelemetry` in `@kit/otel/repos` accepts an optional `metricRetentionDays`, so an App
+  can keep metric points for less time than their Organization's retention, in the same bounded
+  purge. Deleted points cannot be recovered, and the lookback of every metric reader must fit inside
+  the duration. Without it the purge is unchanged
+  ([shorter metric retention](packages/otel/README.md#shorter-metric-retention-opt-in),
+  unkillablecompanies/unkillable-kit#1178).
+
 ## unkillable-kit/v0.42.0 — 2027-01-02
 
 - **Product action:** [Check the starting pin](docs/kit/product-consumer-contract.md#starting-from-an-older-pin)

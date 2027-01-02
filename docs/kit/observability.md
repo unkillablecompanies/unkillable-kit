@@ -727,6 +727,9 @@ setting the configuration. It adds `application_alert_state` (one row per evalua
 set and the `otel_metric_losses` set (`0043_otel_metric_losses.sql`) it reads: without the
 latter every tick fails. With it applied, the `@kit/otel` ingest on the same database records its
 losses without a code change; schedule `purgeExpiredMetricLosses` next to `purgeExpiredTelemetry`.
+If the latter [shortens metric retention](../../packages/otel/README.md#shorter-metric-retention-opt-in),
+the evaluator's lookback must fit inside the duration: it is under 7 hours with every accepted
+configuration, and the shortest duration is one day. Expired points would read as coverage gaps.
 
 **Messages** (French) name the application and environment labels, the Organization, service and
 environment tokens, counts, UTC windows and, for exceptions, the fingerprint, error types,

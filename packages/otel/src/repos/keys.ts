@@ -224,6 +224,16 @@ export interface UpsertOtelOrgSettingsInput {
   nowMs?: number
 }
 
+/** Refuse a number of days outside the retention range; `name` is the caller's field. */
+export function assertRetentionDays(name: string, days: number): number {
+  if (!(Number.isInteger(days) && days >= MIN_RETENTION_DAYS && days <= MAX_RETENTION_DAYS)) {
+    throw AppError.validation(
+      `${name} must be an integer between ${MIN_RETENTION_DAYS} and ${MAX_RETENTION_DAYS}`,
+    )
+  }
+  return days
+}
+
 /**
  * Update privacy or retention settings for one Organization in a single statement. Omitted
  * fields keep their stored value at write time, so concurrent partial updates never undo each other.
@@ -234,18 +244,7 @@ export async function upsertOtelOrgSettings(
 ): Promise<OtelOrgSettings> {
   const orgId = assertOrgId(input.orgId)
   const { captureContent, retentionDays } = input
-  if (
-    retentionDays !== undefined &&
-    !(
-      Number.isInteger(retentionDays) &&
-      retentionDays >= MIN_RETENTION_DAYS &&
-      retentionDays <= MAX_RETENTION_DAYS
-    )
-  ) {
-    throw AppError.validation(
-      `retentionDays must be an integer between ${MIN_RETENTION_DAYS} and ${MAX_RETENTION_DAYS}`,
-    )
-  }
+  if (retentionDays !== undefined) assertRetentionDays('retentionDays', retentionDays)
 
   const changes = {
     updatedAt: Math.trunc(input.nowMs ?? Date.now()),

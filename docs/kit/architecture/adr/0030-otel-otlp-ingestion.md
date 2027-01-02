@@ -3,8 +3,10 @@ title: 'ADR-0030 — Multi-tenant OTLP/HTTP ingestion and D1 query package (@kit
 status: accepted
 normative: true
 date: 2026-12-11
-amended: 2026-12-30
+amended: 2027-01-02
 supersedes_notes: >
+  2027-01-02: D4 adds the opt-in shorter retention of metric points; D7 states what it means for
+  their readers (unkillablecompanies/unkillable-kit#1178).
   2026-12-30: D8 permits omission of named attributes from kept logs.
   2026-12-27: D4 adds the opt-in early expiry of log events
   (go-silex/unkillable-kit#1022).
@@ -104,11 +106,23 @@ event DELETE evaluates it before its limit, so protected rows cannot stall progr
 read earlier cannot outlive its withdrawal. Both identifiers match exactly within the purge scope,
 the duration must be a whole number in the range above, and the cutoff stays on `received_at`,
 strictly. Ordinary expiry always suffices, so the relation can add deletions but never delay one.
-Metrics, spans and loss markers have no early rule. The Kit ships no built-in policy. Without the
-option the purge is unchanged. The relation is trusted code, not a sandbox: a wrong one deletes
-events the Product still needs, within the scope. One that does not compile, names a column its own
-tables lack, or fails while running fails the whole batch and deletes nothing. Use is the
+The relation never applies to metrics, spans or loss markers. The Kit ships no built-in policy.
+Without the option the purge is unchanged. The relation is trusted code, not a sandbox: a wrong one
+deletes events the Product still needs, within the scope. One that does not compile, names a column
+its own tables lack, or fails while running fails the whole batch and deletes nothing. Use is the
 [README](../../../../packages/otel/README.md#early-event-expiry-opt-in).
+
+`purgeExpiredTelemetry({ metricRetentionDays })` lets a Product keep metric points for less time
+than the rest. The Kit owns deletion, Organization scope, time bounds and batch accounting; the
+Product supplies one duration for every metric point in the purge scope. Each Organization's points
+expire at the shorter of that duration and its own retention, so a longer one delays nothing. The
+duration must be a whole number in the range above; any other value rejects the call before
+anything is deleted. The cutoff stays on `received_at`, strictly, in the same indexed, bounded and
+atomic batch. Events, `earlyEvents` included, spans and loss markers keep their own expiry. There is
+no built-in duration, per-metric rule or stored setting, and without the option the purge is
+unchanged. Deleted points cannot be recovered, and nothing records their deletion: a reader of an
+expired period gets no points, which is not zero activity (D7). Use is the
+[README](../../../../packages/otel/README.md#shorter-metric-retention-opt-in).
 
 ### D5 — Opt-in D1 schema set `otel`
 
@@ -173,6 +187,14 @@ points are read in one D1 batch. The scheduled application alerts
 receiver's request that stores no point at all, or drops every point of a window stamped more
 than one hour after its receipt, leaves no trace. Detection cadence and the read query are the
 [README](../../../../packages/otel/README.md#metric-loss-markers-opt-in).
+
+Expiry writes no marker either: markers tell what was lost at receipt, not what a purge deleted
+since. A reader's lookback must therefore fit inside the retention of the points, which
+`metricRetentionDays` (D4) can shorten, with a margin of one hour and one bucket. Expiry follows
+receipt while readers select exporter times, which may run one hour ahead, and an expired untracked
+receipt no longer marks the hour and bucket after it as incomplete. Past that bound a period can
+be empty or partly deleted without a marker. The scheduled application alerts look back less than
+7 hours from each tick, so the shortest duration, one day, covers them.
 
 ### D8 — Opt-in record selection for logs and metric points
 
